@@ -7,7 +7,6 @@
 #include "CupsServer.h"
 
 #include <dlfcn.h>
-#include <errno.h>
 #include <string.h>
 
 
@@ -52,10 +51,8 @@ ConnectToCups(const char* server, BString& error)
 	if (http != NULL)
 		return http;
 
-	int savedError = errno;
-	error.SetToFormat("Can't reach the CUPS print server on %s (%s).\n\n",
-		ServerDisplayName(server).String(),
-		savedError != 0 ? strerror(savedError) : cupsLastErrorString());
+	error.SetToFormat("Can't reach the CUPS print server on %s.\n\n",
+		ServerDisplayName(server).String());
 	if (server == NULL || server[0] == '\0') {
 		error << "Its scheduler, cupsd, may not be running. Start it in "
 			"Terminal with:\n\nlaunch_roster start x-vnd.cups-cupsd";
