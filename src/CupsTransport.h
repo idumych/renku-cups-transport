@@ -8,6 +8,7 @@
 
 #include <DataIO.h>
 #include <Directory.h>
+#include <Entry.h>
 #include <String.h>
 
 #include <cups/cups.h>
@@ -29,7 +30,8 @@ private:
 			bool				_Connect(BDirectory* printer);
 			bool				_IsFormatSupported(cups_dest_t* dest);
 			status_t			_StartJob();
-			void				_ReadJobTitle(BDirectory* printer);
+			void				_ReadJob(BDirectory* printer);
+			void				_ReadSettings(const BEntry* spoolFile);
 			void				_ReadFormat(BDirectory* printer);
 			void				_Fail(const char* what);
 
@@ -38,6 +40,10 @@ private:
 			BString				fQueue;
 			BString				fFormat;
 			BString				fTitle;
+			BString				fJobMedia;
+			BString				fJobColorMode;
+			BString				fMedia;
+			BString				fColorMode;
 			int					fJobID;
 			bool				fDocumentStarted;
 			bool				fFailed;

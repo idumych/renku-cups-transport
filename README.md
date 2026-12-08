@@ -19,8 +19,8 @@ driver's output to a CUPS queue as a print job.
 ## Requirements
 
 - the `cups` package, with its scheduler (`cupsd`) running. The package
-  starts it at boot; to start it by hand:
-  `launch_roster start x-vnd.cups-cupsd`
+  starts it at boot (so restart once after installing it); to start it by
+  hand: `launch_roster start x-vnd.cups-cupsd`
 - at least one CUPS queue, made with CUPS's web interface
   (<http://localhost:631>) or `lpadmin`, for example for a driverless
   printer:
@@ -44,7 +44,10 @@ driver's output to a CUPS queue as a print job.
    the queue is asked for when you first print.
 
 Copies are made by the driver, so CUPS is asked for one copy only. The job
-is named after the document.
+is named after the document. A PostScript job also asks CUPS for the paper
+size and the color setting chosen in the driver's page and job setup, when
+the queue has them; otherwise CUPS would put the pages on the queue's
+default paper (often Letter) and cut off what doesn't fit.
 
 ### Settings
 
@@ -82,14 +85,14 @@ ship, so `src/PrinterAttributes.h` repeats them.
 - Paper size, duplex and the other page options come from the printer
   driver's own settings; the CUPS queue's options (its PPD or IPP
   attributes) aren't offered yet.
-- When the transport can't start a job (CUPS not running, for example), it
-  explains why, and then the driver library adds its own short
-  "init_transport failed." alert. The job stays in Printers as failed, so
-  it can be restarted.
 - The settings window only appears when it's needed. To change them later,
   remove the printer's `transport_address` attribute (for example with
   `rmattr transport_address ~/config/settings/printers/<name>`); the next
   print asks again.
+- When the transport can't start a job (CUPS not running, for example), it
+  explains why, and the job stays in Printers as failed, so it can be
+  restarted. Systems whose print driver library predates RenkuOS/Source#1101
+  add their own short "init_transport failed." alert after it.
 
 ## Licence
 

@@ -8,9 +8,12 @@
 
 #include <Alert.h>
 #include <Entry.h>
+#include <File.h>
 #include <Node.h>
 #include <Path.h>
+#include <PrintJob.h>
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -47,10 +50,10 @@ CupsTransport::CupsTransport(BDirectory* printer)
 	fDocumentStarted(false),
 	fFailed(false)
 {
+	_ReadJob(printer);
 	if (!_Connect(printer))
 		return;
 
-	_ReadJobTitle(printer);
 	fInitStatus = B_OK;
 }
 
@@ -198,6 +201,20 @@ CupsTransport::_IsFormatSupported(cups_dest_t* dest)
 
 	bool supported = cupsCheckDestSupported(fHttp, dest, info,
 		"document-format", CUPS_FORMAT_POSTSCRIPT) != 0;
+
+	// Only ask for the paper and color the queue has: asking a monochrome
+	// queue for color makes its filters fail to set up the color space.
+	fMedia = "";
+	if (!fJobMedia.IsEmpty() && cupsCheckDestSupported(fHttp, dest, info,
+			"media", fJobMedia)) {
+		fMedia = fJobMedia;
+	}
+	fColorMode = "";
+	if (!fJobColorMode.IsEmpty() && cupsCheckDestSupported(fHttp, dest,
+			info, "print-color-mode", fJobColorMode)) {
+		fColorMode = fJobColorMode;
+	}
+
 	cupsFreeDestInfo(info);
 	return supported;
 }
@@ -206,9 +223,27 @@ CupsTransport::_IsFormatSupported(cups_dest_t* dest)
 status_t
 CupsTransport::_StartJob()
 {
-	fJobID = cupsCreateJob(fHttp, fQueue, fTitle, 0, NULL);
-		// No options: the printer driver has already made the copies, so
-		// asking CUPS for them would print them twice.
+	// No copies: the printer driver has already made them, so asking CUPS
+	// for them would print them twice. A PostScript job asks for the paper
+	// size the driver laid the pages out for, or CUPS would put them on
+	// the queue's default paper and cut off what doesn't fit, and for the
+	// driver's color setting, or a queue that defaults to monochrome
+	// would print a color job in gray.
+	int optionCount = 0;
+	cups_option_t* options = NULL;
+	if (fFormat == CUPS_FORMAT_POSTSCRIPT) {
+		if (!fMedia.IsEmpty()) {
+			optionCount = cupsAddOption("media", fMedia, optionCount,
+				&options);
+		}
+		if (!fColorMode.IsEmpty()) {
+			optionCount = cupsAddOption("print-color-mode", fColorMode,
+				optionCount, &options);
+		}
+	}
+
+	fJobID = cupsCreateJob(fHttp, fQueue, fTitle, optionCount, options);
+	cupsFreeOptions(optionCount, options);
 	if (fJobID <= 0) {
 		fJobID = 0;
 		_Fail("it couldn't create the job");
@@ -246,10 +281,11 @@ CupsTransport::_ReadFormat(BDirectory* printer)
 
 
 void
-CupsTransport::_ReadJobTitle(BDirectory* printer)
+CupsTransport::_ReadJob(BDirectory* printer)
 {
 	// The job being printed is the spool file in the printer folder that the
-	// print server marked as processing; it's named after the document.
+	// print server marked as processing; it's named after the document, and
+	// its settings say which paper and color it's for.
 	fTitle = "Untitled";
 
 	time_t newest = 0;
@@ -266,12 +302,62 @@ CupsTransport::_ReadJobTitle(BDirectory* printer)
 
 		time_t created = 0;
 		node.GetCreationTime(&created);
-		BString title = read_attribute(&node, SPOOL_ATTR_DESCRIPTION);
-		if (!title.IsEmpty() && created >= newest) {
-			newest = created;
-			fTitle = title;
-		}
+		if (created < newest)
+			continue;
+		newest = created;
+
+		fTitle = read_attribute(&node, SPOOL_ATTR_DESCRIPTION);
+		if (fTitle.IsEmpty())
+			fTitle = "Untitled";
+		_ReadSettings(&entry);
 	}
+}
+
+
+void
+CupsTransport::_ReadSettings(const BEntry* spoolFile)
+{
+	// A spool file starts with a print_file_header and the job settings.
+	// Drivers built on libprint (PostScript, PCL, …) keep the paper size
+	// unscaled in "JJJJ_paper_rect"; "paper_rect" is the one BPrintJob
+	// knows, scaled by the job's scale setting. Their color setting is
+	// "JJJJ_color": 1 for monochrome, 2 or 3 for color.
+	fJobMedia = "";
+	fJobColorMode = "";
+
+	BFile file(spoolFile, B_READ_ONLY);
+	print_file_header header;
+	BMessage settings;
+	if (file.Read(&header, sizeof(header)) != (ssize_t)sizeof(header)
+		|| settings.Unflatten(&file) != B_OK) {
+		return;
+	}
+
+	int32 color;
+	if (settings.FindInt32("JJJJ_color", &color) == B_OK)
+		fJobColorMode = color == 1 ? "monochrome" : "color";
+
+	BRect paper;
+	if (settings.FindRect("JJJJ_paper_rect", &paper) != B_OK
+		&& settings.FindRect("paper_rect", &paper) != B_OK) {
+		return;
+	}
+
+	// Points to hundredths of millimetres, portrait: the driver turns the
+	// pages for landscape itself.
+	int width = (int)roundf(paper.Width() * 2540 / 72);
+	int length = (int)roundf(paper.Height() * 2540 / 72);
+	if (width > length) {
+		int swap = width;
+		width = length;
+		length = swap;
+	}
+	if (width <= 0)
+		return;
+
+	pwg_media_t* media = pwgMediaForSize(width, length);
+	if (media != NULL && media->pwg != NULL)
+		fJobMedia = media->pwg;
 }
 
 
