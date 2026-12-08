@@ -12,8 +12,11 @@
 #include <MenuItem.h>
 #include <PopUpMenu.h>
 #include <Screen.h>
+#include <StringView.h>
 #include <TextControl.h>
 #include <TextView.h>
+
+#include <math.h>
 
 #include "CupsServer.h"
 #include "PrinterAttributes.h"
@@ -45,7 +48,6 @@ SetupWindow::SetupWindow(BDirectory* printer, const char* reason)
 			| B_NOT_MINIMIZABLE | B_ASYNCHRONOUS_CONTROLS
 			| B_AUTO_UPDATE_SIZE_LIMITS | B_CLOSE_ON_ESCAPE),
 	fPrinter(printer),
-	fDone(create_sem(0, "cups setup")),
 	fResultPointer(NULL)
 {
 	fCurrentQueue = read_attribute(printer, PRINTER_ATTR_TRANSPORT_ADDRESS);
@@ -89,20 +91,20 @@ SetupWindow::SetupWindow(BDirectory* printer, const char* reason)
 	BButton* refresh = new BButton("refresh", "Refresh",
 		new BMessage(kMsgRefresh));
 
-	BTextView* serverHint = new BTextView("hint");
-	serverHint->SetText("Leave the server empty to use the CUPS server on "
-		"this computer.");
-	serverHint->MakeEditable(false);
-	serverHint->MakeSelectable(false);
-	serverHint->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+	BStringView* serverHint = new BStringView("hint",
+		"Leave it empty for this computer's CUPS server.");
 	BFont small(be_plain_font);
 	small.SetSize(be_plain_font->Size() * 0.9);
-	serverHint->SetFontAndColor(&small);
+	serverHint->SetFont(&small);
 
 	fStatus = new BTextView("status");
 	fStatus->MakeEditable(false);
 	fStatus->MakeSelectable(true);
 	fStatus->SetViewUIColor(B_PANEL_BACKGROUND_COLOR);
+	font_height fontHeight;
+	be_plain_font->GetHeight(&fontHeight);
+	fStatus->SetExplicitMinSize(BSize(B_SIZE_UNSET, 5 * ceilf(
+		fontHeight.ascent + fontHeight.descent + fontHeight.leading)));
 
 	BButton* cancel = new BButton("cancel", "Cancel",
 		new BMessage(kMsgCancel));
@@ -125,6 +127,10 @@ SetupWindow::SetupWindow(BDirectory* printer, const char* reason)
 			.Add(fOK)
 		.End();
 
+	// Keep the window's width when the queue list changes
+	fQueueField->CreateMenuBarLayoutItem()->SetExplicitMinSize(
+		BSize(be_plain_font->StringWidth("m") * 20, B_SIZE_UNSET));
+
 	fOK->MakeDefault(true);
 	_ListQueues();
 	CenterOnScreen();
@@ -133,24 +139,24 @@ SetupWindow::SetupWindow(BDirectory* printer, const char* reason)
 
 SetupWindow::~SetupWindow()
 {
-	// Go() waits for this
-	release_sem(fDone);
 }
 
 
 status_t
 SetupWindow::Go()
 {
-	// The window deletes itself when it quits, so the answer is passed
-	// out through a variable of the caller's.
-	sem_id done = fDone;
+	// The window deletes itself when it quits, so the answer is passed out
+	// through a variable of the caller's. Waiting for the window's thread to
+	// end, not just for the window to quit, makes sure none of this add-on's
+	// code still runs when the print system unloads it.
 	status_t answer = B_CANCELED;
 	fResultPointer = &answer;
 
 	Show();
-	while (acquire_sem(done) == B_INTERRUPTED)
+	thread_id thread = Thread();
+	status_t exitValue;
+	while (wait_for_thread(thread, &exitValue) == B_INTERRUPTED)
 		;
-	delete_sem(done);
 	return answer;
 }
 
@@ -176,7 +182,7 @@ SetupWindow::MessageReceived(BMessage* message)
 			break;
 
 		case kMsgOK:
-			if (fCurrentQueue.IsEmpty())
+			if (fQueueMenu->FindMarked() == NULL)
 				break;
 			_Store();
 			if (fResultPointer != NULL)
@@ -210,6 +216,8 @@ SetupWindow::_ListQueues()
 	BString error;
 	http_t* http = ConnectToCups(fServer->Text(), error);
 	if (http == NULL) {
+		error.ReplaceAll("\n\n", " ");
+		error.ReplaceAll("\n", " ");
 		fStatus->SetText(error);
 		_UpdateOK();
 		return;
@@ -270,6 +278,8 @@ SetupWindow::_Store()
 void
 SetupWindow::_UpdateOK()
 {
-	fOK->SetEnabled(!fCurrentQueue.IsEmpty());
+	fOK->SetEnabled(fQueueMenu->FindMarked() != NULL);
 	fQueueField->SetEnabled(fQueueMenu->CountItems() > 0);
+	if (fQueueMenu->FindMarked() == NULL)
+		fQueueField->MenuItem()->SetLabel("<pick one>");
 }

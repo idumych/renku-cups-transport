@@ -7,7 +7,6 @@
 
 
 #include <Directory.h>
-#include <OS.h>
 #include <String.h>
 #include <Window.h>
 
@@ -47,7 +46,6 @@ private:
 			BTextView*			fStatus;
 			BButton*			fOK;
 			BString				fCurrentQueue;
-			sem_id				fDone;
 			status_t*			fResultPointer;
 };
 

@@ -42,8 +42,11 @@ objects/%.o: src/%.cpp src/*.h
 	@mkdir -p objects
 	$(CXX) $(CXXFLAGS) -fPIC -c -o $@ $<
 
+# The old file is removed first: copying over an add-on that a running print
+# job has loaded would change its code under it.
 install: objects/$(NAME)
 	mkdir -p "$(TRANSPORTDIR)"
+	rm -f "$(TRANSPORTDIR)/$(NAME)"
 	cp objects/$(NAME) "$(TRANSPORTDIR)/$(NAME)"
 
 clean:
