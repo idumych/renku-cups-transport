@@ -62,6 +62,10 @@ when its queue has gone, or when the queue can't take PostScript:
   or localhost:631), or another server as `host`, `host:port` or a socket
   path.
 
+To change them later, hold **Shift** while the job starts printing (from
+clicking **Print** until the settings window appears). **Cancel** there
+drops that job; **OK** prints it with the new settings.
+
 They are kept as attributes of the printer's folder in
 `~/config/settings/printers`: `transport_address` (the queue),
 `cups:format` and `cups:server`.
@@ -85,10 +89,6 @@ ship, so `src/PrinterAttributes.h` repeats them.
 - Paper size, duplex and the other page options come from the printer
   driver's own settings; the CUPS queue's options (its PPD or IPP
   attributes) aren't offered yet.
-- The settings window only appears when it's needed. To change them later,
-  remove the printer's `transport_address` attribute (for example with
-  `rmattr transport_address ~/config/settings/printers/<name>`); the next
-  print asks again.
 - When the transport can't start a job (CUPS not running, for example), it
   explains why, and the job stays in Printers as failed, so it can be
   restarted. Systems whose print driver library predates RenkuOS/Source#1101

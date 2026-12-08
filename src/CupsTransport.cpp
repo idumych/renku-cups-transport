@@ -9,6 +9,7 @@
 #include <Alert.h>
 #include <Entry.h>
 #include <File.h>
+#include <InterfaceDefs.h>
 #include <Node.h>
 #include <Path.h>
 #include <PrintJob.h>
@@ -115,6 +116,10 @@ CupsTransport::_Connect(BDirectory* printer)
 	if (printer->GetEntry(&entry) == B_OK && entry.GetPath(&path) == B_OK)
 		printerName = path.Leaf();
 
+	// Holding Shift while the job starts opens the settings, so they can
+	// be changed later.
+	bool askFirst = (modifiers() & B_SHIFT_KEY) != 0;
+
 	// When no queue is set, the queue is gone, or it can't take the
 	// document format, ask for other settings and try again with them.
 	for (int round = 0; round < 3; round++) {
@@ -143,29 +148,35 @@ CupsTransport::_Connect(BDirectory* printer)
 			} else {
 				bool supported = _IsFormatSupported(dest);
 				cupsFreeDests(1, dest);
-				if (supported)
+				if (supported && !askFirst)
 					return true;
-
-				BString text;
-				text.SetToFormat("The CUPS queue \"%s\" can't take PostScript. "
-					"CUPS converts PostScript only for PostScript printers, "
-					"or when Ghostscript and cups-filters are installed.\n\n"
-					"Choose a PostScript queue, or a printer type for this "
-					"printer's own language with \"Raw\" as the document "
-					"format.", fQueue.String());
-				BAlert* alert = new BAlert("CUPS", text, "Cancel",
-					"Settings" B_UTF8_ELLIPSIS, NULL, B_WIDTH_AS_USUAL,
-					B_STOP_ALERT);
-				alert->SetShortcut(0, B_ESCAPE);
-				if (alert->Go() != 1) {
-					httpClose(fHttp);
-					fHttp = NULL;
-					fInitStatus = B_CANCELED;
-					return false;
-				}
-				reason.SetToFormat("Choose how \"%s\" prints through CUPS.",
-					printerName.String());
 			}
+		}
+
+		if (reason.IsEmpty() && askFirst) {
+			reason.SetToFormat("Choose how \"%s\" prints through CUPS.",
+				printerName.String());
+		} else if (reason.IsEmpty()) {
+			// The queue can't take PostScript
+			BString text;
+			text.SetToFormat("The CUPS queue \"%s\" can't take PostScript. "
+				"CUPS converts PostScript only for PostScript printers, "
+				"or when Ghostscript and cups-filters are installed.\n\n"
+				"Choose a PostScript queue, or a printer type for this "
+				"printer's own language with \"Raw\" as the document "
+				"format.", fQueue.String());
+			BAlert* alert = new BAlert("CUPS", text, "Cancel",
+				"Settings" B_UTF8_ELLIPSIS, NULL, B_WIDTH_AS_USUAL,
+				B_STOP_ALERT);
+			alert->SetShortcut(0, B_ESCAPE);
+			if (alert->Go() != 1) {
+				httpClose(fHttp);
+				fHttp = NULL;
+				fInitStatus = B_CANCELED;
+				return false;
+			}
+			reason.SetToFormat("Choose how \"%s\" prints through CUPS.",
+				printerName.String());
 		}
 
 		httpClose(fHttp);
@@ -174,6 +185,7 @@ CupsTransport::_Connect(BDirectory* printer)
 		if (round == 2)
 			break;
 
+		askFirst = false;
 		SetupWindow* window = new SetupWindow(printer, reason);
 		if (window->Go() != B_OK) {
 			fInitStatus = B_CANCELED;
