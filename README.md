@@ -77,6 +77,20 @@ The few print-system names the add-on uses (printer folder and spool file
 attributes) come from private Renku headers that `haiku_devel` doesn't
 ship, so `src/PrinterAttributes.h` repeats them.
 
+## Limitations
+
+- Paper size, duplex and the other page options come from the printer
+  driver's own settings; the CUPS queue's options (its PPD or IPP
+  attributes) aren't offered yet.
+- When the transport can't start a job (CUPS not running, for example), it
+  explains why, and then the driver library adds its own short
+  "init_transport failed." alert. The job stays in Printers as failed, so
+  it can be restarted.
+- The settings window only appears when it's needed. To change them later,
+  remove the printer's `transport_address` attribute (for example with
+  `rmattr transport_address ~/config/settings/printers/<name>`); the next
+  print asks again.
+
 ## Licence
 
 MIT, see [LICENSE](LICENSE). CUPS itself is under the Apache License 2.0;

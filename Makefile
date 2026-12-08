@@ -19,7 +19,6 @@ CUPS_LIBS ?= $(shell $(CUPS_CONFIG) --libs 2>/dev/null || echo -lcups)
 
 CXXFLAGS ?= -O2
 CXXFLAGS += -Wall -Wno-multichar $(CUPS_CFLAGS)
-LDFLAGS += -shared
 LIBS := $(CUPS_LIBS) -lbe
 
 ADDONSDIR ?= $(shell finddir B_USER_NONPACKAGED_ADDONS_DIRECTORY 2>/dev/null)
@@ -36,7 +35,7 @@ OBJECTS := $(SOURCES:src/%.cpp=objects/%.o)
 all: objects/$(NAME)
 
 objects/$(NAME): $(OBJECTS)
-	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
+	$(CXX) -shared $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
 
 objects/%.o: src/%.cpp src/*.h
 	@mkdir -p objects
