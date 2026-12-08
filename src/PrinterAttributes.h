@@ -17,6 +17,9 @@
 #define SPOOL_ATTR_STATUS				"_spool/Status"
 #define SPOOL_STATUS_PROCESSING			"Processing"
 
+// The PostScript driver's add-on name, which is its printers' driver name
+#define POSTSCRIPT_DRIVER_NAME			"PS Compatible"
+
 // The key the print system passes the printer folder's path in
 #define TRANSPORT_PRINTER_FILE			"printer_file"
 

@@ -30,8 +30,9 @@ driver's output to a CUPS queue as a print job.
 
 1. Open **Printers** and click **Add…**.
 2. Pick a **Printer type** (the driver):
-   - **PostScript** for PostScript printers. The job goes to CUPS as
-     `application/postscript`, and CUPS converts it for the printer.
+   - **PS Compatible** (the PostScript driver) for PostScript printers.
+     The job goes to CUPS as `application/postscript`, and CUPS converts
+     it for the printer.
      CUPS on its own converts PostScript only for PostScript queues; for
      other printers (IPP Everywhere ones too) it needs Ghostscript and
      cups-filters.

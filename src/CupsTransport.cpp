@@ -235,7 +235,7 @@ CupsTransport::_ReadFormat(BDirectory* printer)
 		// convert. The others (PCL, Gutenprint, …) speak the printer's own
 		// language, which CUPS must pass on unchanged.
 		BString driver = read_attribute(printer, PRINTER_ATTR_DRIVER_NAME);
-		format = driver == "PostScript"
+		format = driver == POSTSCRIPT_DRIVER_NAME
 			? SETTING_FORMAT_POSTSCRIPT : SETTING_FORMAT_RAW;
 	}
 
