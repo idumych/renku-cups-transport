@@ -67,7 +67,10 @@ init_transport(BMessage* message)
 		return sTransport;
 	}
 
-	// The reason has been shown already
+	// The reason has been shown already: 'canc' tells libprint not to add
+	// its generic "init_transport failed." alert (RenkuOS/Source#1101;
+	// older libprint ignores it and shows that alert as before)
+	message->what = 'canc';
 	return NULL;
 }
 
