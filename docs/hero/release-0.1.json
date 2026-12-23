@@ -1,0 +1,63 @@
+{
+  "name": "PowerPrint 0.1",
+  "title": [
+    "Print from any app,",
+    "through CUPS."
+  ],
+  "subtitle": [
+    "A CUPS print transport and the whole CUPS stack,",
+    "built for Renku OS x86_64."
+  ],
+  "chips": [
+    [
+      "Renku OS",
+      "x86_64"
+    ],
+    [
+      "CUPS",
+      "2.4.21"
+    ],
+    [
+      "IPP",
+      "Everywhere"
+    ],
+    [
+      "Gutenprint",
+      "5.3"
+    ]
+  ],
+  "footer": "10 .hpkg files  \u00b7  pkgman install  \u00b7  no reboot",
+  "style": "beos",
+  "cards": [
+    {
+      "path": "../screenshots/printed-page.png",
+      "caption": "What the printer got",
+      "x": 1040,
+      "y": 110,
+      "width": 210,
+      "angle": 4
+    },
+    {
+      "path": "../screenshots/printers.png",
+      "caption": "A printer on a CUPS queue",
+      "crop": [
+        0,
+        24,
+        528,
+        215
+      ],
+      "x": 585,
+      "y": 70,
+      "width": 430,
+      "angle": -2
+    },
+    {
+      "path": "../screenshots/add-printer.png",
+      "caption": "Connected to: CUPS",
+      "x": 690,
+      "y": 290,
+      "width": 400,
+      "angle": 2
+    }
+  ]
+}
