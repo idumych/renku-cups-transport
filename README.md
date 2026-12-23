@@ -3,24 +3,93 @@ Copyright 2026, Ian Dumych, idumych@gmail.com.
 SPDX-License-Identifier: MIT
 -->
 
-# CUPS print transport for Renku OS
+# PowerPrint
 
-A print transport add-on for [Renku OS](https://github.com/RenkuOS) (and
-Haiku) that sends print jobs to [CUPS](https://openprinting.github.io/cups/).
-With it every app that prints through the native print system can print to
-any printer CUPS knows: driverless IPP Everywhere printers, network printers
-and printers with CUPS drivers.
+**Print from any app on [Renku OS](https://github.com/RenkuOS) through
+[CUPS](https://openprinting.github.io/cups/).**
+
+PowerPrint is a print transport add-on that sends print jobs to CUPS, plus a
+ready-built CUPS stack for Renku OS x86_64. With it every app that prints
+through the native print system can print to any printer CUPS knows:
+driverless IPP Everywhere printers, network printers and the 3000+ printers
+Gutenprint drives.
 
 The print system splits a printer into a *driver*, which turns pages into
 the printer's language (PostScript, PCL, Gutenprint), and a *transport*,
 which delivers that output. This add-on is the transport: it hands the
 driver's output to a CUPS queue as a print job.
 
+> **[Download PowerPrint 0.1](https://github.com/idumych/PowerPrint/releases/tag/v0.1)**
+> for Renku OS x86_64: download the ten `.hpkg` files into one folder and run
+> `pkgman install ./*.hpkg` there. The post-install script starts `cupsd`, so
+> there's no reboot. Its other dependencies come from HaikuPorts (see
+> [Status](#status)). Then add a queue in CUPS and a printer in **Printers**
+> (below).
+
+## Screenshots
+
+Taken on Renku OS x86_64 (hrev60072_3596) in a VM.
+
+| | |
+|---|---|
+| ![Printers with a CUPS printer](docs/screenshots/printers.png) | ![Adding a printer connected to CUPS](docs/screenshots/add-printer.png) |
+| **A printer connected to the CUPS queue "RenkuIPP"** | **Connected to: CUPS lists the CUPS queues** |
+
+## What the release contains
+
+The transport needs CUPS, which no Renku x86_64 repository has yet, so the
+release ships the whole stack from the RenkuOSPorts recipes
+([RenkuOS/RenkuOSPorts#52](https://github.com/RenkuOS/RenkuOSPorts/pull/52)):
+
+| Package | What it is |
+|---|---|
+| `cups_transport` 0.1 | this add-on: **Connected to: CUPS** in Printers |
+| `cups`, `cups_libs` 2.4.21 | the CUPS scheduler, its web interface (<http://localhost:631>), the lp tools and libcups |
+| `cups_filters` 2.0.1, `libcupsfilters` 2.1.2, `libppd` 2.1.1 | OpenPrinting's filters and driverless (IPP Everywhere) printing |
+| `qpdf` 12.4.3 | the PDF library libcupsfilters uses |
+| `ghostscript_gpl` 10.08.0-2 | Ghostscript with the CUPS raster devices (replaces HaikuPorts' 10.08.0-1) |
+| `gutenprint9`, `gutenprint9_cups` 5.3.4-3 | Gutenprint with its CUPS driver (replaces the system's 5.3.4-2) |
+
+## Status
+
+Tested on Renku OS x86_64 nightly hrev60072_3596 (QEMU/KVM, 20 GB disk), with
+the exact files of the release:
+
+| Part | State |
+|---|---|
+| Installing | `pkgman install ./*.hpkg` installs all ten and upgrades the system's gutenprint9; the post-install script starts `cupsd` |
+| CUPS | `lpstat -r`: running; `lpinfo -m` lists 3608 drivers, among them IPP Everywhere and the Gutenprint ones |
+| IPP Everywhere | a PDF, a PostScript and a text file printed to `ippeveprinter` through a `-m everywhere` queue; all three arrived as PDFs with the right page |
+| Gutenprint | a PDF printed to an HP LaserJet 4 queue (`gutenprint.5.3://pcl-4/expert`) arrived as PCL 5 at 300 dpi |
+| The transport | Printers lists the CUPS queues under **Connected to: CUPS**; StyledEdit printed through a PS Compatible printer on it, and the job arrived as a one-page A4 PDF |
+
+**Known limits**
+
+- **Dependencies come from HaikuPorts:** mdnsresponder, libusb, libexif,
+  poppler_data, jbig2dec, libpaper2 and libidn. On the tested nightly,
+  `pkgman refresh` of HaikuPorts failed ("Operation would block"), so pkgman
+  couldn't find them. Downloading those packages from HaikuPorts and
+  installing them together with these ten worked.
+- **Finding printers on the network** (driverless, `ippfind`) needs `mdnsd`
+  running. HaikuPorts' mdnsresponder doesn't start it at boot (RenkuOSPorts#53
+  does): run `/boot/system/bin/mdnsd &`. Printers given by address work
+  without it.
+- **Not tested:** a real printer, the transport's Shift settings window, and
+  any architecture but x86_64.
+
+## Platforms
+
+| Platform | State |
+|---|---|
+| Renku OS x86_64 | this release |
+| Renku OS arm64 | not yet: the arm64 ports repository has no CUPS |
+| VitruvianOS, Linux (Hokku) | not applicable: they print through their own CUPS, without Haiku's print system |
+
 ## Requirements
 
 - the `cups` package, with its scheduler (`cupsd`) running. The package
-  starts it at boot (so restart once after installing it); to start it by
-  hand: `launch_roster start x-vnd.cups-cupsd`
+  starts it when it's installed and at every boot; to start it by hand:
+  `launch_roster start x-vnd.cups-cupsd`
 - at least one CUPS queue, made with CUPS's web interface
   (<http://localhost:631>) or `lpadmin`, for example for a driverless
   printer:
@@ -72,6 +141,23 @@ They are kept as attributes of the printer's folder in
 
 ## Building
 
+### The release packages
+
+`packaging/x86_64/` cross-builds the whole stack for Renku OS x86_64 on
+Linux from the RenkuOSPorts recipes (gcc 13.3, so the packages work with the
+system's gcc_syslibs):
+
+    WORK=~/.cache/powerprint-x86_64 TOOLS=<RenkuOS/Source generated.x86_64> \
+        CROSS=<cross-tools-x86_64/bin> bash packaging/x86_64/sysroot.sh
+    WORK=~/.cache/powerprint-x86_64 CROSS=<cross-tools-x86_64/bin> \
+        PORTS=<RenkuOSPorts checkout> bash packaging/x86_64/build.sh
+
+`TOOLS` is a RenkuOS/Source build directory with the `package` and
+`package_repo` host tools built; the packages land in `$WORK/out`.
+
+### The add-on on Renku OS
+
+
 Needs gcc, the system headers (`haiku_devel`) and `cups_devel`:
 
     make
@@ -96,5 +182,10 @@ ship, so `src/PrinterAttributes.h` repeats them.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). CUPS itself is under the Apache License 2.0;
-this add-on only links to its library.
+The add-on is MIT, see [LICENSE](LICENSE); copyright 2026 Ian Dumych. CUPS
+itself is under the Apache License 2.0; this add-on only links to its
+library. The other packages in the release keep their own licences: CUPS,
+cups-filters, libcupsfilters and libppd Apache 2.0 (with the CUPS
+exceptions), qpdf Apache 2.0 or Artistic 2.0, Ghostscript AGPL 3.0 and
+Gutenprint GPL 2. Their sources are the release tarballs named in the
+RenkuOSPorts recipes, with the recipes' patches.
