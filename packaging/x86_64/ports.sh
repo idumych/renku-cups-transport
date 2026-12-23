@@ -346,7 +346,7 @@ port_cups_transport() {
 
 	INFO_COPYRIGHT="2026 Ian Dumych"
 	INFO_LICENSE="MIT"
-	INFO_URL=https://github.com/idumych/PowerPrint
+	INFO_URL=https://github.com/idumych/renku-cups-transport
 	INFO_SUMMARY="CUPS print transport: print from any app through CUPS"
 	INFO_DESCRIPTION="A print transport add-on: in Printers, pick a driver (PS Compatible, PCL, ...), then Connected to: CUPS, then a queue. Hold Shift while printing to change the queue, document format or server."
 	INFO_PROVIDES=""

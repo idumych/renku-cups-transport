@@ -19,7 +19,7 @@ the printer's language (PostScript, PCL, Gutenprint), and a *transport*,
 which delivers that output. This add-on is the transport: it hands the
 driver's output to a CUPS queue as a print job.
 
-> **[Download PowerPrint 0.1](https://github.com/idumych/PowerPrint/releases/tag/v0.1-renku-x86_64)**
+> **[Download PowerPrint 0.1](https://github.com/idumych/renku-cups-transport/releases/tag/v0.1-renku-x86_64)**
 > for Renku OS x86_64: download the ten `.hpkg` files into one folder and run
 > `pkgman install ./*.hpkg` there. The post-install script starts `cupsd`, so
 > there's no reboot. Its other dependencies come from HaikuPorts (see
